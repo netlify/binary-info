@@ -5,22 +5,21 @@ on:
       - main
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
         os: [ubuntu-latest, macOS-latest, windows-latest]
-        node-version: [14.15.0, "*"]
-        exclude:
-          - os: macOS-latest
-            node-version: 14.15.0
-          - os: windows-latest
-            node-version: 14.15.0
       fail-fast: false
     steps:
       - name: Git checkout
-        uses: actions/checkout@v3
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       #      - name: Node.js ${{ matrix.node }}
       #        uses: actions/setup-node@v3
       #        with:
@@ -28,20 +27,14 @@ jobs:
       #          cache: "npm"
       #          check-latest: true
       - name: Setup rust
-        uses: actions-rs/toolchain@v1
-        with:
-          toolchain: stable
-          override: true
-          components: rustfmt, clippy
+        run: |
+          rustup toolchain install stable --profile minimal --component rustfmt,clippy
+          rustup default stable
       #- name: Install Node.js dependencies
       #  run: npm ci
       - name: Run cargo check
-        uses: actions-rs/cargo@v1
-        with:
-          command: check
+        run: cargo check
       - name: Rust tests
-        uses: actions-rs/cargo@v1
-        with:
-          command: test
+        run: cargo test
       #- name: Node.js tests
       #  run: npm run test:ci
