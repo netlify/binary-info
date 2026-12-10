@@ -3,34 +3,52 @@ on:
   push:
     branches:
       - main
+
+permissions: {}
+
 jobs:
   release-please:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read # needed by actions/checkout
+      id-token: write # needed by npm publish (trusted publishing via OIDC)
     steps:
-      - uses: navikt/github-app-token-generator@a9cd374e271b8aef573b8c16ac46c44fb89b02db
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         id: get-token
         with:
           private-key: ${{ secrets.TOKENS_PRIVATE_KEY }}
           app-id: ${{ secrets.TOKENS_APP_ID }}
-      - uses: GoogleCloudPlatform/release-please-action@v3
+          # needed by release-please: release branch, tag and GitHub release
+          permission-contents: write
+          # needed by release-please: release pull request and its labels
+          permission-pull-requests: write
+      - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
         id: release
         with:
           token: ${{ steps.get-token.outputs.token }}
           release-type: rust
-          package-name: "binary-info"
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: ${{ steps.release.outputs.release_created }}
-      - run:
-          curl https://rustwasm.github.io/wasm-pack/installer/init.sh -sSf | sh
+        with:
+          persist-credentials: false
+      - name: Install wasm-pack
         if: ${{ steps.release.outputs.release_created }}
-      - uses: actions/setup-node@v3
+        env:
+          WASM_PACK_VERSION: v0.15.1
+          WASM_PACK_SHA256: 410101009739b9d01c7d5affaaad6e9c9a24b4cba6791a4805db8e89b9bf7af2
+        run: |
+          name="wasm-pack-${WASM_PACK_VERSION}-x86_64-unknown-linux-musl"
+          curl -sSfL -o "${RUNNER_TEMP}/wasm-pack.tar.gz" "https://github.com/wasm-bindgen/wasm-pack/releases/download/${WASM_PACK_VERSION}/${name}.tar.gz"
+          echo "${WASM_PACK_SHA256}  ${RUNNER_TEMP}/wasm-pack.tar.gz" | sha256sum -c -
+          tar -xzf "${RUNNER_TEMP}/wasm-pack.tar.gz" -C "${RUNNER_TEMP}"
+          install -m 755 "${RUNNER_TEMP}/${name}/wasm-pack" "${HOME}/.cargo/bin/wasm-pack"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "*"
           registry-url: "https://registry.npmjs.org"
+          package-manager-cache: false
         if: ${{ steps.release.outputs.release_created }}
       - run: wasm-pack build --target nodejs --release --scope=netlify
         if: ${{ steps.release.outputs.release_created }}
       - run: wasm-pack publish --access public
         if: ${{ steps.release.outputs.release_created }}
-        env:
-          NODE_AUTH_TOKEN: ${{secrets.NPM_TOKEN}}
