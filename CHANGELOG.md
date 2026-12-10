@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.1](https://github.com/netlify/binary-info/compare/v1.0.0...v1.0.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* enable trusted publishing, harden actions ([#21](https://github.com/netlify/binary-info/issues/21)) ([601ec67](https://github.com/netlify/binary-info/commit/601ec67225e829920c94e74d3993306b56079787))
+
 ## 1.0.0 (2022-06-23)
 
 
